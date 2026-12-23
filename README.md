@@ -153,24 +153,27 @@ with torch.no_grad():
 posid-net/
 ├── configs/
 │   ├── __init__.py
-│   └── config.py          # Конфигурация: физика, архитектура, потери, обучение, данные
+│   └── config.py              # Конфигурация: физика, архитектура, потери, обучение, данные
+├── docs/
+│   └── api_summary.py         # API
 ├── images/
-│   ├── dofp_raw16.jpg     # Результаты работы модели 
-│   └── posidnet_arch.pdf  # Архитектура модели
+│   ├── dofp_raw16.jpg         # Результаты работы модели 
+│   └── posidnet_arch.pdf      # Архитектура модели
 ├── posid_net/
 │   ├── __init__.py
-│   ├── model.py           # Архитектура PoSID-NET (R, P, D, C компоненты)
-│   └── losses.py          # Функции потерь (L_rec, L_art, L_par, L_mat, L_k, L_cal)
+│   ├── model.py               # Архитектура PoSID-NET (R, P, D, C компоненты)
+│   └── losses.py              # Функции потерь (L_rec, L_art, L_par, L_mat, L_k, L_cal)
 ├── utils/
 │   ├── __init__.py
-│   ├── physics.py         # Прямая модель Стокса, Френель, небо Рэлея, спин-2 поворот
-│   └── dataset.py         # Синтетический датасет, загрузчики данных
+│   ├── physics.py             # Прямая модель Стокса, Френель, небо Рэлея, спин-2 поворот
+│   └── dataset.py             # Синтетический датасет, загрузчики данных
 ├── tests/
 │   ├── __init__.py
-│   └── test_model.py      # Тесты модели, инвариантности, датасета, потерь
-├── train.py               # Скрипт обучения
-├── inference.py           # Скрипт инференса и визуализации
-├── requirements.txt       # Зависимости
+│   └── test_model.py          # Тесты модели, инвариантности, датасета, потерь
+├── train.py                   # Скрипт обучения
+├── inference.py               # Скрипт инференса и визуализации
+├── comparative_analysis.py    # Скрипт для сравнения AUC, TPR@FPR5, Contrast U, RMSE k 
+├── requirements.txt           # Зависимости
 └── README.md
 ```
 
