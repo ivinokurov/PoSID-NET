@@ -162,7 +162,7 @@ posid-net/
 ├── posid_net/
 │   ├── __init__.py
 │   ├── model.py               # Архитектура PoSID-NET (R, P, D, C компоненты)
-│   └── losses.py              # Функции потерь (L_rec, L_art, L_par, L_mat, L_k, L_cal)
+│   └── losses.py              # Функции потерь: $L_{\text{rec}}$, $L_{\text{art}}$, $L_{\text{par}}$, $L_{\text{mat}}$, $L_{k}$, $L_{\text{cal}}$.
 ├── utils/
 │   ├── __init__.py
 │   ├── physics.py             # Прямая модель Стокса, Френель, небо Рэлея, спин-2 поворот
