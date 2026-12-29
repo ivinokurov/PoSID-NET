@@ -174,6 +174,7 @@ posid-net/
 ├── inference.py               # Скрипт инференса и визуализации
 ├── comparative_analysis.py    # Скрипт для сравнения AUC, TPR@FPR5, Contrast U, RMSE k 
 ├── requirements.txt           # Зависимости
+├── LICENSE                    # Лицензия MIT
 └── README.md
 ```
 
