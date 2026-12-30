@@ -10,20 +10,20 @@
 
 ### Ключевая идея
 
-В системе координат, связанной с плоскостью падения, компонента **U** вектора Стокса не зависит от теневого коэффициента `k` (при допущении частичного неперекрытия неба окcludером) и пропорциональна альбедо в диффузном приближении. Это **инвариант затенения**, который позволяет различить тень от низкоальбедного покрытия — двух причин затемнения с близкой яркостью.
+В системе координат, связанной с плоскостью падения, компонента **U** вектора Стокса не зависит от теневого коэффициента `k` (при допущении частичного неперекрытия неба окклюдером) и пропорциональна альбедо в диффузном приближении. Это **инвариант затенения**, который позволяет различить тень от низкоальбедного покрытия — двух причин затемнения с близкой яркостью.
 
 В отличие от подходов, использующих степень поляризации как признак (что неразрешимо при неполяризованном диффузном отклике, $\eta=0$), PoSID-NET опирается именно на этот физический инвариант.
 
 ## Архитектура
 
-PoSID-NET состоит из четырёх компонентов:
+PoSID-NET состоит из трёх обучаемых модулей и одного необучаемого дифференцируемого декодера:
 
 | Компонент | Модуль | Назначение |
 |-----------|--------|------------|
-| **R** | `StokesEncoder` | Энкодер признаков из наблюдений Стокса (S0, Q, U) со спин-2 эквивариантностью |
-| **P** | `ParameterPredictor` | Предсказание физических параметров (ρ_d, k, η, Λ) |
-| **D** | `StokesForwardModel` | Дифференцируемая физическая модель Стокса в контуре обучения |
-| **C** | `GatingModule` | Самооценка применимости через индекс gating `g` |
+| **R** | `StokesEncoder` | Реконструкция признаков из однокадровой мозаики DoFP; подавление артефактов прореживания; возвращает $\hat{S}_0$, $\hat{q}$, $\hat{u}$, карту СКО $\hat{\sigma}$ |
+| **P** | `ParameterPredictor` | Предсказание физических параметров ($\hat{\rho}_d$, $\hat{\eta}$, $\hat{\Lambda}$, $\hat{k}$); альбедо — кусочно-постоянным полем |
+| **D** | `StokesForwardModel` | Дифференцируемый физический декодер (без обучаемых параметров) — синтез вектора Стокса по модели (3)–(5); замыкает обучение на неразмеченных данных |
+| **C** | `GatingModule` | Решающий модуль: класс причины затемнения + калиброванная уверенность; самооценка применимости через индекс gating `g` |
 
 ### Физическая модель (прямая модель Стокса)
 
@@ -31,12 +31,12 @@ PoSID-NET состоит из четырёх компонентов:
 
 $$
 \begin{aligned}
-S_0 &= \frac{\rho_d}{\pi} \left( k E_{\odot} + E_{\text{sky}} \right) + \bar{R} \, \Lambda, \\
-Q &= \frac{\rho_d}{\pi} \left( k E_{\odot} + E_{\text{sky}} \right) p_d
-    + \frac{\rho_d}{\pi} \eta E_{\text{sky}} \rho_{\text{sky}} \cos(2\Delta\varphi)
-    - \bar{R} \, \Lambda \, p_s \, \rho_{\text{sky}} \cos(2\Delta\varphi), \\
-U &= \frac{\rho_d}{\pi} \eta E_{\text{sky}} \rho_{\text{sky}} \sin(2\Delta\varphi)
-    - \bar{R} \, \Lambda \, p_s \, \rho_{\text{sky}} \sin(2\Delta\varphi).
+S_0 &= (\rho_d/\pi)(kE_\odot+E_{sky})+\bar{R}\Lambda, \\
+Q &= p_d\,\frac{\rho_d}{\pi}\left(kE_\odot+E_{sky}\right)
+    +\rho_{sky}\cos 2\Delta\varphi
+    \left[\frac{\rho_d}{\pi}\eta E_{sky}+\sqrt{R_sR_p}\,\Lambda\right], \\
+U &= \rho_{sky}\sin 2\Delta\varphi
+    \left[\frac{\rho_d}{\pi}\eta E_{sky}+\sqrt{R_sR_p}\,\Lambda\right].
 \end{aligned}
 $$
 
@@ -74,109 +74,99 @@ $$
 
 ### Установка
 
-```bash
-# Клонировать репозиторий
-git clone https://github.com/ваш-путь/posid-net.git
-cd posid-net
+    # Клонировать репозиторий
+    git clone https://github.com/ваш-путь/posid-net.git
+    cd posid-net
 
-# Установить зависимости
-pip install -r requirements.txt
-```
+    # Установить зависимости
+    pip install -r requirements.txt
 
 ### Обучение
 
-```bash
-python train.py \
-    --epochs 100 \
-    --batch-size 16 \
-    --lr 1e-4 \
-    --device cuda \
-    --checkpoint-dir checkpoints
-```
+    python train.py \
+        --epochs 100 \
+        --batch-size 16 \
+        --lr 1e-4 \
+        --device cuda \
+        --checkpoint-dir checkpoints
 
 ### Инференс
 
-```bash
-python inference.py \
-    --checkpoint checkpoints/best_model.pth \
-    --device cuda \
-    --save-viz results/visualization.png
-```
+    python inference.py \
+        --checkpoint checkpoints/best_model.pth \
+        --device cuda \
+        --save-viz results/visualization.png
 
 ### Пример использования в коде
 
-```python
-import torch
-from posid_net.model import PoSIDNet
-from posid_net.losses import PoSIDLoss
-from utils.dataset import create_dataloaders
-from configs.config import cfg
+    import torch
+    from posid_net.model import PoSIDNet
+    from posid_net.losses import PoSIDLoss
+    from utils.dataset import create_dataloaders
+    from configs.config import cfg
 
-# Создать модель
-model = PoSIDNet().to('cuda')
+    # Создать модель
+    model = PoSIDNet().to('cuda')
 
-# Функция потерь
-criterion = PoSIDLoss()
+    # Функция потерь
+    criterion = PoSIDLoss()
 
-# Даталоадеры
-train_loader, val_loader, test_loader, labeled_loader = create_dataloaders(
-    batch_size=16,
-    num_workers=4
-)
+    # Даталоадеры
+    train_loader, val_loader, test_loader, labeled_loader = create_dataloaders(
+        batch_size=16,
+        num_workers=4
+    )
 
-# Один шаг обучения
-for batch in train_loader:
-    S0 = batch['S0'].to('cuda')
-    Q = batch['Q'].to('cuda')
-    U = batch['U'].to('cuda')
+    # Один шаг обучения
+    for batch in train_loader:
+        S0 = batch['S0'].to('cuda')
+        Q = batch['Q'].to('cuda')
+        U = batch['U'].to('cuda')
 
-    outputs = model(S0, Q, U)
-    loss_dict = criterion(outputs, S0, Q, U)
-    loss = loss_dict['loss']
+        outputs = model(S0, Q, U)
+        loss_dict = criterion(outputs, S0, Q, U)
+        loss = loss_dict['loss']
 
-    loss.backward()
-    break
+        loss.backward()
+        break
 
-# Инференс
-model.eval()
-with torch.no_grad():
-    outputs = model(S0, Q, U)
-    rho_d = outputs['rho_d']      # альбедо
-    k = outputs['k']              # теневой коэффициент
-    U_inv = outputs['U_hat']      # инвариант затенения
-    g = outputs['g']              # индекс применимости
-```
+    # Инференс
+    model.eval()
+    with torch.no_grad():
+        outputs = model(S0, Q, U)
+        rho_d = outputs['rho_d']      # альбедо
+        k = outputs['k']              # теневой коэффициент
+        U_inv = outputs['U_hat']      # инвариант затенения
+        g = outputs['g']              # индекс применимости
 
 ## Структура проекта
 
-```
-posid-net/
-├── configs/
-│   ├── __init__.py
-│   └── config.py              # Конфигурация: физика, архитектура, потери, обучение, данные
-├── docs/
-│   └── api_summary.py         # API
-├── images/
-│   ├── dofp_raw16.jpg         # Результаты работы модели 
-│   └── posidnet_arch.pdf      # Архитектура модели
-├── posid_net/
-│   ├── __init__.py
-│   ├── model.py               # Архитектура PoSID-NET (R, P, D, C компоненты)
-│   └── losses.py              # Функция потерь
-├── utils/
-│   ├── __init__.py
-│   ├── physics.py             # Прямая модель Стокса, Френель, небо Рэлея, спин-2 поворот
-│   └── dataset.py             # Синтетический датасет, загрузчики данных
-├── tests/
-│   ├── __init__.py
-│   └── test_model.py          # Тесты модели, инвариантности, датасета, потерь
-├── train.py                   # Скрипт обучения
-├── inference.py               # Скрипт инференса и визуализации
-├── comparative_analysis.py    # Скрипт для сравнения AUC, TPR@FPR5, Contrast U, RMSE k 
-├── requirements.txt           # Зависимости
-├── LICENSE                    # Лицензия MIT
-└── README.md
-```
+    posid-net/
+    ├── configs/
+    │   ├── __init__.py
+    │   └── config.py              # Конфигурация: физика, архитектура, потери, обучение, данные
+    ├── docs/
+    │   └── api_summary.py         # API
+    ├── images/
+    │   ├── dofp_raw16.jpg         # Результаты работы модели
+    │   └── posidnet_arch.pdf      # Архитектура модели
+    ├── posid_net/
+    │   ├── __init__.py
+    │   ├── model.py               # Архитектура PoSID-NET (R, P, D, C компоненты)
+    │   └── losses.py              # Функция потерь
+    ├── utils/
+    │   ├── __init__.py
+    │   ├── physics.py             # Прямая модель Стокса, Френель, небо Рэлея, спин-2 поворот
+    │   └── dataset.py             # Синтетический датасет, загрузчики данных
+    ├── tests/
+    │   ├── __init__.py
+    │   └── test_model.py          # Тесты модели, инвариантности, датасета, потерь
+    ├── train.py                   # Скрипт обучения
+    ├── inference.py               # Скрипт инференса и визуализации
+    ├── comparative_analysis.py    # Скрипт для сравнения AUC, TPR@FPR5, Contrast U, RMSE k
+    ├── requirements.txt           # Зависимости
+    ├── LICENSE                    # Лицензия MIT
+    └── README.md
 
 ## Технические детали
 
@@ -185,8 +175,8 @@ posid-net/
 Компонента $U$ вектора Стокса в системе координат плоскости падения не содержит теневой коэффициент $k$ (при $\kappa_{\text{sky}} = 1$):
 
 $$
-U = \frac{\rho_d}{\pi} \, \eta \, E_{\text{sky}} \, \rho_{\text{sky}} \sin(2\Delta\varphi)
-    - \bar{R} \, \Lambda \, p_s \, \rho_{\text{sky}} \sin(2\Delta\varphi).
+U=\rho_{sky}\sin 2\Delta\varphi
+\left[\frac{\rho_d}{\pi}\eta E_{sky}+\sqrt{R_sR_p}\,\Lambda\right].
 $$
 
 Это свойство сохраняется потому, что прямой солнечный свет неполяризован, и его диффузный отклик вносит вклад только в $Q$. Все слагаемые $U$ порождены небом, не перекрытым окклюдером.
